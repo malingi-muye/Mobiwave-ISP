@@ -1,4 +1,5 @@
 import { getAccessToken } from './firebase';
+import { sendEmail } from './emailjs';
 
 // Google Sheets API Helpers
 export async function createSpreadsheet(title: string): Promise<string> {
@@ -74,8 +75,13 @@ export async function setupCollectionSheet(spreadsheetId: string, sheetTitle: st
   );
 }
 
-// Gmail API Helper
+// Gmail API Helper (tries EmailJS first, falls back to direct Gmail API)
 export async function sendGmailEmail(to: string, subject: string, bodyText: string): Promise<boolean> {
+  // Primary: EmailJS (no CORS issues, works from browser)
+  const emailjsOk = await sendEmail(to, subject, bodyText);
+  if (emailjsOk) return true;
+
+  // Fallback: direct Gmail API via OAuth token (will fail CORS in browser)
   const token = await getAccessToken();
   if (!token) return false;
 

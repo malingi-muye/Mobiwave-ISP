@@ -273,7 +273,7 @@ export default function AdminView({ onSpreadsheetCreated, savedSpreadsheetId }: 
       setSignupName(''); setSignupEmail(''); setSignupPassword('MBW-' + Math.floor(1000 + Math.random() * 9000));
       await fetchAdminData();
     } catch (err) {
-      setError('Registration failed.');
+      setError(err instanceof Error ? err.message : 'Registration failed.');
     } finally {
       setLoading(false);
     }

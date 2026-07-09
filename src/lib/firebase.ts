@@ -100,22 +100,30 @@ export const signInWithPasscode = async (email: string, password: string) => {
 
 export const createPasscodeAccount = async (email: string, password: string, displayName?: string) => {
   const secondaryAuth = getSecondaryAuth();
-  const credential = await createUserWithEmailAndPassword(secondaryAuth, email, password);
-  if (displayName) {
-    await updateProfile(credential.user, { displayName });
+  try {
+    const credential = await createUserWithEmailAndPassword(secondaryAuth, email, password);
+    if (displayName) {
+      await updateProfile(credential.user, { displayName });
+    }
+    await signOut(secondaryAuth);
+    return credential.user;
+  } catch (err: any) {
+    if (err?.code === 'auth/operation-not-allowed') {
+      throw new Error(
+        'Email/Password sign-in is not enabled. Go to Firebase Console → Authentication → Sign-in method → enable Email/Password.'
+      );
+    }
+    throw err;
   }
-  await signOut(secondaryAuth);
-  return credential.user;
 };
 
 export const sendPasscodeReset = async (email: string) => {
   await sendPasswordResetEmail(auth, email);
 };
 
-// Validate firestore connection as requested by firestore-integration skill
 async function testConnection() {
   try {
-    await getDoc(doc(db, 'test', 'connection'));
+    await getDoc(doc(db, 'settings', '_test_connection_'));
   } catch (error) {
     if (error instanceof Error && error.message.includes('offline')) {
       console.error("Please check your Firebase configuration.");
