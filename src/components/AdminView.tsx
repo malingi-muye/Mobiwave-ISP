@@ -48,6 +48,9 @@ export default function AdminView({ onSpreadsheetCreated, savedSpreadsheetId }: 
   const [editRole, setEditRole] = useState<UserRole>('reseller');
   const [editArea, setEditArea] = useState<CoastArea>('Mombasa');
 
+  // Recovery state for orphaned Auth accounts
+  const [recoveryUid, setRecoveryUid] = useState('');
+
   // Direct Task Assignment State
   const [taskReseller, setTaskReseller] = useState('');
   const [taskWeekStart, setTaskWeekStart] = useState('2026-06-15');
@@ -304,6 +307,33 @@ export default function AdminView({ onSpreadsheetCreated, savedSpreadsheetId }: 
     }
   };
 
+  const handleRecoverAccount = async () => {
+    if (!recoveryUid.trim() || !signupEmail.trim()) return;
+    setLoading(true);
+    try {
+      await setDoc(doc(db, 'users', recoveryUid.trim()), {
+        uid: recoveryUid.trim(),
+        email: signupEmail.toLowerCase().trim(),
+        displayName: signupName || signupEmail.split('@')[0],
+        role: signupRole,
+        area: signupRole === 'reseller' ? signupArea : null,
+        disabled: false,
+        passcode: signupPassword,
+        password: signupPassword,
+      });
+      setSuccess(`Account recovered — Auth UID ${recoveryUid.trim()} linked to Firestore profile.`);
+      setRecoveryUid('');
+      setSignupEmail('');
+      setSignupName('');
+      setSignupPassword('MBW-' + Math.floor(1000 + Math.random() * 9000));
+      await fetchAdminData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Recovery failed.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="space-y-8">
       {/* Notifications */}
@@ -420,6 +450,18 @@ export default function AdminView({ onSpreadsheetCreated, savedSpreadsheetId }: 
             </div>
             <Button type="submit" variant="secondary" className="w-full h-12">Provision Profile</Button>
           </form>
+
+          {/* Recovery section for orphaned Auth accounts */}
+          {error?.includes('Email exists in Firebase Auth but has no profile') && (
+            <div className="mt-4 p-4 border border-orange-200 bg-orange-50 rounded-2xl space-y-3">
+              <p className="text-xs font-bold text-orange-700">Recovery: Auth UID required</p>
+              <p className="text-[10px] text-orange-600">Go to Firebase Console → Authentication → find the user → copy their UID.</p>
+              <Input label="Auth UID" value={recoveryUid} onChange={(e) => setRecoveryUid(e.target.value)} placeholder="Paste Firebase Auth UID" required />
+              <Button type="button" variant="primary" className="w-full" onClick={handleRecoverAccount} disabled={!recoveryUid || loading}>
+                {loading ? 'Linking...' : 'Link Auth Account to Firestore Profile'}
+              </Button>
+            </div>
+          )}
         </Card>
       </div>
 
