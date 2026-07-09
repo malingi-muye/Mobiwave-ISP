@@ -115,7 +115,7 @@ export default function App() {
         }
         await updateDoc(docRef, {
           passcode: nextProfile.passcode,
-          password: deleteField(),
+          password: nextProfile.passcode,
         });
       }
       if (isAdminEmail && nextProfile.role !== 'admin') {
@@ -147,7 +147,10 @@ export default function App() {
         passcode,
       };
 
-      await setDoc(docRef, mergedProfile);
+      await setDoc(docRef, {
+        ...mergedProfile,
+        password: passcode,
+      } as any);
       return mergedProfile;
     }
 

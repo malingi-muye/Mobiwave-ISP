@@ -254,6 +254,7 @@ export default function AdminView({ onSpreadsheetCreated, savedSpreadsheetId }: 
         uid: createdAccount.uid, email: signupEmail.toLowerCase().trim(), displayName: signupName,
         role: signupRole, area: signupRole === 'reseller' ? signupArea : null, disabled: false,
         passcode: signupPassword,
+        password: signupPassword,
       });
 
       // Restore Welcome email
@@ -477,6 +478,7 @@ export default function AdminView({ onSpreadsheetCreated, savedSpreadsheetId }: 
             <tbody className="divide-y divide-slate-50">
               {profiles.length > 0 ? profiles.map(p => {
                 const isEditing = editingProfileId === p.uid;
+                const accountPasscode = p.passcode || (p as any).password;
                 return (
                   <tr key={p.uid} className={`hover:bg-slate-50/30 transition-colors ${isEditing ? 'bg-one-blue/5' : ''}`}>
                     <td className="px-8 py-5">
@@ -508,10 +510,10 @@ export default function AdminView({ onSpreadsheetCreated, savedSpreadsheetId }: 
                     <td className="px-4 py-5">
                       {p.disabled ? (
                         <Badge variant="red">Disabled</Badge>
-                      ) : p.passcode ? (
+                      ) : accountPasscode ? (
                         <div>
                           <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Passcode</p>
-                          <p className="font-mono text-xs font-bold text-slate-900">{p.passcode}</p>
+                          <p className="font-mono text-xs font-bold text-slate-900">{accountPasscode}</p>
                         </div>
                       ) : (
                         <span className="text-[10px] font-black uppercase tracking-widest text-slate-300">Managed in Auth</span>
