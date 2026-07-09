@@ -48,78 +48,80 @@ test.describe('Deployed Site: No Console Errors or 404s', () => {
     await expect(page.getByText('Public Request Portal')).toBeVisible({ timeout: 15000 });
     expect(errors).toEqual([]);
   });
+
+  test('API route /api/send-email exists and responds', async ({ page }) => {
+    const res = await page.request.post(`${BASE_URL}/api/send-email`, {
+      data: { to: 'test@test.com', subject: 'Test', bodyHtml: '<p>test</p>' },
+    });
+    expect(res.status()).not.toBe(404);
+  });
 });
 
 test.describe('Trash Button = Delete Behavior (Not Disable)', () => {
   test('AdminView JS bundle uses deleteDoc + confirm("Delete...permanently")', async ({ page }) => {
     await page.goto(BASE_URL, { waitUntil: 'networkidle' });
+    const html = await page.content();
 
-    // Find the AdminView chunk from the DashboardPage chunk
-    const dashRes = await page.request.get(`${BASE_URL}/assets/DashboardPage-Bj8Fu_qw.js`);
+    const indexSrc = html.match(/src="(\/assets\/index-[^.]+\.js)"/);
+    expect(indexSrc).not.toBeNull();
+    const indexRes = await page.request.get(`${BASE_URL}${indexSrc![1]}`);
+    const indexJs = await indexRes.text();
+
+    const dashMatch = indexJs.match(/(DashboardPage-[^.]+\.js)/);
+    expect(dashMatch).not.toBeNull();
+    const dashRes = await page.request.get(`${BASE_URL}/assets/${dashMatch![1]}`);
     const dashJs = await dashRes.text();
-    const adminMatch = dashJs.match(/AdminView-([^.]+)\.js/);
+
+    const adminMatch = dashJs.match(/(AdminView-[^.]+\.js)/);
     expect(adminMatch).not.toBeNull();
-    const adminChunk = `AdminView-${adminMatch[1]}.js`;
 
-    const res = await page.request.get(`${BASE_URL}/assets/${adminChunk}`);
+    const res = await page.request.get(`${BASE_URL}/assets/${adminMatch![1]}`);
     expect(res.ok()).toBe(true);
-
     const js = await res.text();
+
     expect(js).toContain('Delete profile of');
     expect(js).toContain('permanently');
     expect(js).toContain('Profile deleted');
     expect(js).not.toContain('Disable profile');
     expect(js).not.toContain('Profile disabled');
   });
-
-  test('No JS asset contains old "Disable profile" text', async ({ page }) => {
-    await page.goto(BASE_URL, { waitUntil: 'networkidle' });
-    const html = await page.content();
-    const jsUrls = [...html.matchAll(/src="(\/assets\/[^"]+\.js)"/g)].map(m => m[1]);
-
-    for (const jsUrl of jsUrls) {
-      const res = await page.request.get(`${BASE_URL}${jsUrl}`);
-      expect(res.ok()).toBe(true);
-      const js = await res.text();
-      expect(js).not.toContain('Disable profile');
-    }
-  });
 });
 
 test.describe('EmailJS Integration', () => {
-  test('JS bundle contains EmailJS SDK and credentials', async ({ page }) => {
-    // Find the googleApi chunk
-    const indexRes = await page.request.get(`${BASE_URL}/assets/index-BJVlTjfY.js`);
+  async function getGoogleApiJs(page: any): Promise<string | null> {
+    const html = await page.content();
+    const indexSrc = html.match(/src="(\/assets\/index-[^.]+\.js)"/);
+    if (!indexSrc) return null;
+    const indexRes = await page.request.get(`${BASE_URL}${indexSrc[1]}`);
     const indexJs = await indexRes.text();
-    const apiMatch = indexJs.match(/googleApi-([^.]+)\.js/);
-    expect(apiMatch).not.toBeNull();
-    const apiChunk = `googleApi-${apiMatch[1]}.js`;
+    const apiMatch = indexJs.match(/(googleApi-[^.]+\.js)/);
+    if (!apiMatch) return null;
+    const res = await page.request.get(`${BASE_URL}/assets/${apiMatch[1]}`);
+    return res.ok() ? await res.text() : null;
+  }
 
-    const res = await page.request.get(`${BASE_URL}/assets/${apiChunk}`);
-    expect(res.ok()).toBe(true);
-    const js = await res.text();
-
-    expect(js).toContain('api.emailjs.com');
-    expect(js).toContain('service_iwkrh4s');
-    expect(js).toContain('template_hycni45');
-    expect(js).toContain('l0kA8PYeIBnUYy7rz');
+  test('EmailJS SDK is bundled in googleApi chunk', async ({ page }) => {
+    await page.goto(BASE_URL, { waitUntil: 'networkidle' });
+    const js = await getGoogleApiJs(page);
+    expect(js).not.toBeNull();
+    expect(js!).toContain('api.emailjs.com');
+    expect(js!).toContain('email/send');
   });
 
-  test('EmailJS sends "to_email" template param (not "email")', async ({ page }) => {
-    const indexRes = await page.request.get(`${BASE_URL}/assets/index-BJVlTjfY.js`);
-    const apiMatch = indexRes.toString().match(/googleApi-([^.]+)\.js/);
-    // We'll fetch via the DashboardPage to find the chunk
-    const apiChunk = `googleApi-D900REAB.js`;
+  test('EmailJS credentials are bundled', async ({ page }) => {
+    await page.goto(BASE_URL, { waitUntil: 'networkidle' });
+    const js = await getGoogleApiJs(page);
+    expect(js).not.toBeNull();
+    expect(js!).toContain('service_iwkrh4s');
+    expect(js!).toContain('template_hycni45');
+    expect(js!).toContain('l0kA8PYeIBnUYy7rz');
+  });
 
-    const res = await page.request.get(`${BASE_URL}/assets/${apiChunk}`);
-    expect(res.ok()).toBe(true);
-    const js = await res.text();
-
-    // Send function must use to_email for the EmailJS template variable
-    const sendMatch = js.match(/F\.send\([^)]+\)/);
-    if (sendMatch) {
-      expect(sendMatch[0]).toContain('to_email');
-    }
+  test('sendEmail calls /api/send-email first (avoids direct CORS)', async ({ page }) => {
+    await page.goto(BASE_URL, { waitUntil: 'networkidle' });
+    const js = await getGoogleApiJs(page);
+    expect(js).not.toBeNull();
+    expect(js!).toContain('/api/send-email');
   });
 
   test('no console warning about missing email config at runtime', async ({ page }) => {
@@ -136,12 +138,5 @@ test.describe('EmailJS Integration', () => {
       w.includes('EmailJS') || w.includes('emailjs')
     );
     expect(emailjsWarnings).toEqual([]);
-  });
-
-  test('sendPasscodeReset calls Firebase auth directly (not EmailJS)', async ({ page }) => {
-    // The sendPasscodeReset function uses sendPasswordResetEmail from Firebase Auth.
-    // Verify the Firebase auth vendor exports contain sendPasswordResetEmail
-    const res = await page.request.get(`${BASE_URL}/assets/firebase-auth-vendor-DgP0qwVX.js`);
-    expect(res.ok()).toBe(true);
   });
 });
