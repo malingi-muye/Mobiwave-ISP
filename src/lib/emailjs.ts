@@ -18,7 +18,7 @@ export async function sendEmail(
     const result = await emailjs.send(
       SERVICE_ID,
       TEMPLATE_ID,
-      { email: to, subject, message_html: bodyHtml },
+      { to_email: to, subject, message_html: bodyHtml },
       PUBLIC_KEY,
     );
     return result.status === 200;
