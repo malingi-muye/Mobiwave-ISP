@@ -252,7 +252,8 @@ export default function AdminView({ onSpreadsheetCreated, savedSpreadsheetId }: 
       );
       await setDoc(doc(db, 'users', createdAccount.uid), {
         uid: createdAccount.uid, email: signupEmail.toLowerCase().trim(), displayName: signupName,
-        role: signupRole, area: signupRole === 'reseller' ? signupArea : null, disabled: false
+        role: signupRole, area: signupRole === 'reseller' ? signupArea : null, disabled: false,
+        passcode: signupPassword,
       });
 
       // Restore Welcome email
@@ -507,6 +508,11 @@ export default function AdminView({ onSpreadsheetCreated, savedSpreadsheetId }: 
                     <td className="px-4 py-5">
                       {p.disabled ? (
                         <Badge variant="red">Disabled</Badge>
+                      ) : p.passcode ? (
+                        <div>
+                          <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Passcode</p>
+                          <p className="font-mono text-xs font-bold text-slate-900">{p.passcode}</p>
+                        </div>
                       ) : (
                         <span className="text-[10px] font-black uppercase tracking-widest text-slate-300">Managed in Auth</span>
                       )}

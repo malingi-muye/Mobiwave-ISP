@@ -103,12 +103,21 @@ export default function App() {
     const docSnap = await getDoc(docRef);
 
     if (docSnap.exists()) {
-      const data = docSnap.data() as UserProfile;
+      const data = docSnap.data() as UserProfile & { password?: string };
       if (data.disabled) {
         throw new Error('This account is disabled.');
       }
       const isAdminEmail = userEmail === 'malingib9@gmail.com';
       const nextProfile = { ...data };
+      if (data.password) {
+        if (!nextProfile.passcode) {
+          nextProfile.passcode = data.password;
+        }
+        await updateDoc(docRef, {
+          passcode: nextProfile.passcode,
+          password: deleteField(),
+        });
+      }
       if (isAdminEmail && nextProfile.role !== 'admin') {
         nextProfile.role = 'admin';
         await updateDoc(docRef, { role: 'admin' });
@@ -121,17 +130,21 @@ export default function App() {
 
     if (!querySnap.empty) {
       const preRegDoc = querySnap.docs[0];
-      const preRegData = preRegDoc.data() as UserProfile;
+      const preRegData = preRegDoc.data() as UserProfile & { password?: string };
       if (preRegData.disabled) {
         throw new Error('This account is disabled.');
       }
       if (preRegDoc.id !== currentUser.uid) await deleteDoc(doc(db, 'users', preRegDoc.id));
 
+      const passcode = preRegData.passcode || preRegData.password;
+      const { password: _legacyPassword, ...profileData } = preRegData;
+
       const mergedProfile: UserProfile = {
-        ...preRegData,
+        ...profileData,
         uid: currentUser.uid,
         email: userEmail,
         displayName: currentUser.displayName || preRegData.displayName || 'Coastal Agent',
+        passcode,
       };
 
       await setDoc(docRef, mergedProfile);
@@ -196,10 +209,10 @@ export default function App() {
           const legacySnap = await getDocs(query(collection(db, 'users'), where('email', '==', typedEmail)));
           if (!legacySnap.empty) {
             const legacyProfile = legacySnap.docs[0].data() as UserProfile;
-            const legacyPassword = String((legacyProfile as any).password || '').trim();
-            if (legacyPassword && legacyPassword === typedPassword) {
-              await createPasscodeAccount(typedEmail, legacyPassword, legacyProfile.displayName || undefined);
-              await signInWithPasscode(typedEmail, legacyPassword);
+            const legacyPasscode = String((legacyProfile as any).passcode || (legacyProfile as any).password || '').trim();
+            if (legacyPasscode && legacyPasscode === typedPassword) {
+              await createPasscodeAccount(typedEmail, legacyPasscode, legacyProfile.displayName || undefined);
+              await signInWithPasscode(typedEmail, legacyPasscode);
               const migratedUser = auth.currentUser;
               if (migratedUser) {
                 await setDoc(doc(db, 'users', migratedUser.uid), {
@@ -210,6 +223,7 @@ export default function App() {
                   role: legacyProfile.role,
                   area: legacyProfile.area || 'Mombasa',
                   disabled: false,
+                  passcode: legacyPasscode,
                   password: deleteField(),
                 } as any, { merge: true });
                 setUser(migratedUser);

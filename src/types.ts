@@ -9,6 +9,7 @@ export interface UserProfile {
   role: UserRole;
   area?: CoastArea;
   disabled?: boolean;
+  passcode?: string;
 }
 
 export interface FundsRequest {

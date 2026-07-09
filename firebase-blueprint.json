@@ -9,7 +9,8 @@
         "email": { "type": "string" },
         "displayName": { "type": "string" },
         "role": { "type": "string", "enum": ["admin", "management", "reseller"] },
-        "area": { "type": "string", "description": "Allocated area within Coast region, e.g. Mombasa, Malindi, Kilifi, Kwale, Lamu, Tana River" }
+        "area": { "type": "string", "description": "Allocated area within Coast region, e.g. Mombasa, Malindi, Kilifi, Kwale, Lamu, Tana River" },
+        "passcode": { "type": "string", "description": "Registered passcode for the account" }
       },
       "required": ["uid", "email", "role"]
     },
