@@ -75,43 +75,8 @@ export async function setupCollectionSheet(spreadsheetId: string, sheetTitle: st
   );
 }
 
-// Gmail API Helper (tries EmailJS first, falls back to direct Gmail API)
 export async function sendGmailEmail(to: string, subject: string, bodyText: string): Promise<boolean> {
-  // Primary: EmailJS (no CORS issues, works from browser)
-  const emailjsOk = await sendEmail(to, subject, bodyText);
-  if (emailjsOk) return true;
-
-  // Fallback: direct Gmail API via OAuth token (will fail CORS in browser)
-  const token = await getAccessToken();
-  if (!token) return false;
-
-  const utf8Subject = `=?utf-8?B?${btoa(unescape(encodeURIComponent(subject)))}?=`;
-  const emailLines = [
-    `To: ${to}`,
-    "Content-Type: text/html; charset=utf-8",
-    "MIME-Version: 1.0",
-    `Subject: ${utf8Subject}`,
-    "",
-    bodyText
-  ];
-
-  const emailRaw = btoa(unescape(encodeURIComponent(emailLines.join("\r\n"))))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
-
-  const response = await fetch("https://gmail.googleapis.com/v1/users/me/messages/send", {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${token}`,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      raw: emailRaw
-    })
-  });
-
-  return response.ok;
+  return sendEmail(to, subject, bodyText);
 }
 
 // Google Drive API Helper

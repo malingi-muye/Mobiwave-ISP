@@ -14,6 +14,21 @@ export async function sendEmail(
     return false;
   }
 
+  // Primary: call our own API route (no CORS issues on Vercel)
+  try {
+    const res = await fetch('/api/send-email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ to, subject, bodyHtml }),
+    });
+    if (res.ok) return true;
+    console.warn('API route failed, falling back to direct EmailJS SDK:', await res.text());
+  } catch (e) {
+    // API route not available (local dev without server)
+    console.warn('API route unavailable, using direct EmailJS SDK:', e);
+  }
+
+  // Fallback: direct EmailJS SDK (works in local dev, may have CORS in production)
   try {
     const result = await emailjs.send(
       SERVICE_ID,
