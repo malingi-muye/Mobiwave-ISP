@@ -245,13 +245,36 @@ export default function AdminView({ onSpreadsheetCreated, savedSpreadsheetId }: 
     e.preventDefault();
     setLoading(true);
     try {
-      const createdAccount = await createPasscodeAccount(
-        signupEmail.toLowerCase().trim(),
-        signupPassword,
-        signupName,
-      );
-      await setDoc(doc(db, 'users', createdAccount.uid), {
-        uid: createdAccount.uid, email: signupEmail.toLowerCase().trim(), displayName: signupName,
+      let uid = '';
+      try {
+        const createdAccount = await createPasscodeAccount(
+          signupEmail.toLowerCase().trim(),
+          signupPassword,
+          signupName,
+        );
+        uid = createdAccount.uid;
+      } catch (authErr: any) {
+        if (authErr?.code === 'auth/email-already-in-use') {
+          // Email already in Firebase Auth — find the existing user's UID from Firestore
+          const emailQuery = query(
+            collection(db, 'users'),
+            where('email', '==', signupEmail.toLowerCase().trim()),
+          );
+          const snap = await getDocs(emailQuery);
+          if (!snap.empty) {
+            uid = snap.docs[0].id;
+            setSuccess(`Account exists in Auth — profile updated with new passcode.`);
+          } else {
+            setError('Email exists in Firebase Auth but has no profile. Ask the user to log in via Google SSO first, or use the Firebase Console to delete the existing Auth account.');
+            return;
+          }
+        } else {
+          throw authErr;
+        }
+      }
+
+      await setDoc(doc(db, 'users', uid), {
+        uid, email: signupEmail.toLowerCase().trim(), displayName: signupName,
         role: signupRole, area: signupRole === 'reseller' ? signupArea : null, disabled: false,
         passcode: signupPassword,
         password: signupPassword,
