@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { db, createPasscodeAccount, sendPasscodeReset } from '../lib/firebase';
-import { collection, getDocs, doc, updateDoc, setDoc, query, where } from 'firebase/firestore/lite';
+import { collection, getDocs, doc, updateDoc, setDoc, deleteDoc, query, where } from 'firebase/firestore/lite';
 import { createSpreadsheet, setupCollectionSheet, sendGmailEmail, createGoogleTask } from '../lib/googleApi';
 import { FundsRequest, UserProfile, FinanceRecord, CoastArea, UserRole } from '../types';
 import { 
@@ -114,12 +114,12 @@ export default function AdminView({ onSpreadsheetCreated, savedSpreadsheetId }: 
   };
 
   const handleDeleteProfile = async (uid: string, name: string) => {
-    if (!window.confirm(`Disable profile of "${name}"?`)) return;
+    if (!window.confirm(`Delete profile of "${name}" permanently?`)) return;
     setLoading(true);
     setError(null);
     try {
-      await updateDoc(doc(db, 'users', uid), { disabled: true });
-      setSuccess(`Profile disabled.`);
+      await deleteDoc(doc(db, 'users', uid));
+      setSuccess(`Profile deleted.`);
       await fetchAdminData();
     } catch (err) {
       console.error('Delete profile error:', err);
